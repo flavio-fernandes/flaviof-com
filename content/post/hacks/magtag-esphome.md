@@ -485,9 +485,19 @@ What you want when it finishes is the merged image:
 .esphome/build/esphome-magtag/build/firmware.factory.bin
 ```
 
-Not `firmware.ota.bin`, which is the application alone and is meant for over the air
-updates. The factory image has the bootloader and partition table in it, which is what
-a first install over USB needs.
+**There is nothing to copy out of the container.** That is what the `-v
+"${PWD}":/config` does: the container writes into your own directory, so when it
+exits, `.esphome/` is sitting next to the YAML and the image is a normal file you
+own. `--rm` throws away the container, not the build. That path above is relative to
+the directory you ran `docker run` from, so this works from the same shell:
+
+```bash
+ls -l .esphome/build/esphome-magtag/build/firmware.factory.bin
+```
+
+Not `firmware.ota.bin`, which is beside it. That one is the application alone, meant
+for over the air updates. The factory image has the bootloader and the partition table
+in it, which is what a first install over USB needs.
 
 If you would like a friendlier version of all this, with the ESPHome dashboard running
 in a container and screenshots of every step, I wrote one up for a different board in
@@ -500,20 +510,26 @@ Mac.** The container builds the image; writing it to the board happens outside. 
 ways, and the first is easier than it sounds.
 
 The browser way. Open [web.esphome.io][web] in Chrome or Edge, hold **BOOT0**, tap
-**RESET**, release **BOOT0**, connect, and hand it the `firmware.factory.bin` you just
-built. That BOOT0 dance puts the ESP32-S2 in its ROM downloader, which is what a first
-install needs.
+**RESET**, release **BOOT0**, connect, and hand it the `firmware.factory.bin` the
+build left in `.esphome/`. That BOOT0 dance puts the ESP32-S2 in its ROM downloader,
+which is what a first install needs.
 
-The command line way, run on the machine the board is plugged into:
+The command line way, run on the machine the board is plugged into, from that same
+directory:
 
 ```bash
-esptool --chip esp32s2 --port "$PORT" write-flash 0x0 firmware.factory.bin
+IMAGE=.esphome/build/esphome-magtag/build/firmware.factory.bin
+PORT=/dev/cu.usbmodem1101   # yours will differ
+esptool --chip esp32s2 --port "$PORT" write-flash 0x0 "$IMAGE"
 ```
 
-`$PORT` is something like `/dev/cu.usbmodem1101` on macOS or `/dev/ttyACM0` on Linux,
-and on Debian you probably need to be in the `dialout` group. Note the hyphen in
-`write-flash`; esptool v5 renamed it from `write_flash`. Look for `Hash of data
-verified` at the end.
+The port is `/dev/cu.usbmodem*` on macOS and usually `/dev/ttyACM0` on Linux, where
+you probably need to be in the `dialout` group. Note the hyphen in `write-flash`;
+esptool v5 renamed it from `write_flash`. Look for `Hash of data verified` at the end.
+
+If the board is plugged into a different machine than the one that built it, that
+single file is all you have to move -- `scp` it across, or open
+[web.esphome.io][web] on the machine with the board and point it at a copy.
 
 And then the sentence I wish somebody had put in bold for me. **A verified write is not
 a running application.** The panel will happily keep showing the previous image, with
