@@ -1,0 +1,100 @@
+<!-- Clips over-long code blocks on the page it is called from and adds a button
+     to expand them. Project-level shortcode: does not touch the vendored theme.
+     Call it near the bottom of a post, AFTER the copy-buttons shortcode, so it
+     finds the wrapper that one creates and its button registers second.
+     (Do not write a shortcode's own call syntax in this file -- Hugo parses the
+     braces here as a template action even inside an HTML comment.) -->
+<style>
+.ff-clipped > pre { overflow: hidden; }
+.ff-clipped::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 5rem;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(245, 245, 245, 0), rgba(245, 245, 245, 0.98));
+}
+.ff-expand {
+    display: block;
+    width: 100%;
+    margin: 0 0 1.5rem;
+    padding: 0.45rem 0.75rem;
+    font: 600 0.8rem/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #444;
+    background: #f2f2f2;
+    border: 1px solid #ccc;
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+    cursor: pointer;
+}
+.ff-expand:hover { background: #e8e8e8; }
+.ff-codewrap { margin-bottom: 0; }
+</style>
+<script>
+(function () {
+    // Blocks longer than LIMIT lines are clipped to roughly SHOW lines.
+    var LIMIT = 45;
+    var SHOW = 40;
+
+    function ready(fn) {
+        if (document.readyState !== "loading") { fn(); }
+        else { document.addEventListener("DOMContentLoaded", fn); }
+    }
+
+    // Measure the block itself: line-height is often "normal" here.
+    function lineHeightOf(el, lines) {
+        var measured = el.getBoundingClientRect().height / lines;
+        if (measured > 4) { return measured; }
+        var fs = parseFloat(window.getComputedStyle(el).fontSize);
+        return isNaN(fs) ? 20 : fs * 1.4;
+    }
+
+    ready(function () {
+        var blocks = document.querySelectorAll(".post pre > code");
+        Array.prototype.forEach.call(blocks, function (code) {
+            var lines = code.textContent.replace(/\n+$/, "").split("\n").length;
+            if (lines <= LIMIT) { return; }
+
+            var pre = code.parentNode;
+            var wrap = pre.parentNode;
+            // copy-buttons already wrapped it; otherwise make our own wrapper.
+            if (!wrap.classList.contains("ff-codewrap")) {
+                wrap = document.createElement("div");
+                wrap.className = "ff-codewrap";
+                pre.parentNode.insertBefore(wrap, pre);
+                wrap.appendChild(pre);
+            }
+
+            var clipped = Math.round(lineHeightOf(code, lines) * SHOW);
+            pre.style.maxHeight = clipped + "px";
+            wrap.classList.add("ff-clipped");
+
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "ff-expand";
+            btn.setAttribute("aria-expanded", "false");
+            btn.textContent = "Show all " + lines + " lines";
+            wrap.parentNode.insertBefore(btn, wrap.nextSibling);
+
+            btn.addEventListener("click", function () {
+                var open = wrap.classList.toggle("ff-clipped");
+                if (open) {
+                    pre.style.maxHeight = clipped + "px";
+                    btn.textContent = "Show all " + lines + " lines";
+                    btn.setAttribute("aria-expanded", "false");
+                    // Keep the top of the block in view when collapsing.
+                    var top = wrap.getBoundingClientRect().top;
+                    if (top < 0) { wrap.scrollIntoView(); }
+                } else {
+                    pre.style.maxHeight = "";
+                    btn.textContent = "Show fewer lines";
+                    btn.setAttribute("aria-expanded", "true");
+                }
+            });
+        });
+    });
+})();
+</script>
